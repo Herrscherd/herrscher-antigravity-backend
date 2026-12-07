@@ -46,9 +46,9 @@ type usageGroup struct {
 }
 
 type usageBucket struct {
-	Window            string    `json:"window"`
-	RemainingFraction *float64  `json:"remaining_fraction"`
-	ResetTime         time.Time `json:"reset_time"`
+	Window            string   `json:"window"`
+	RemainingFraction *float64 `json:"remaining_fraction"`
+	ResetTime         string   `json:"reset_time"`
 }
 
 func limits(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
@@ -88,7 +88,10 @@ func parseUsageOutput(data []byte) (contracts.LimitReport, error) {
 	for _, group := range reply.Command.Data.Groups {
 		scope := scopeOfGroup(group.Name)
 		for _, bucket := range group.Buckets {
-			limit, ok := limitOfBucket(scope, bucket)
+			limit, ok, err := limitOfBucket(scope, bucket)
+			if err != nil {
+				return contracts.LimitReport{}, fmt.Errorf("agy usage: %w", err)
+			}
 			if ok {
 				reported = append(reported, limit)
 			}
@@ -100,10 +103,14 @@ func parseUsageOutput(data []byte) (contracts.LimitReport, error) {
 	return contracts.LimitReport{Limits: reported}, nil
 }
 
-func limitOfBucket(scope string, bucket usageBucket) (contracts.Limit, bool) {
+func limitOfBucket(scope string, bucket usageBucket) (contracts.Limit, bool, error) {
+	reset, err := resetOfBucket(bucket.ResetTime)
+	if err != nil {
+		return contracts.Limit{}, false, err
+	}
 	window, span, known := windowOf(bucket.Window)
 	if !known || bucket.RemainingFraction == nil || !isFinite(*bucket.RemainingFraction) {
-		return contracts.Limit{}, false
+		return contracts.Limit{}, false, nil
 	}
 	limit := contracts.Limit{
 		Window:      window,
@@ -111,10 +118,21 @@ func limitOfBucket(scope string, bucket usageBucket) (contracts.Limit, bool) {
 		UsedPercent: usedPercent(*bucket.RemainingFraction),
 		Span:        span,
 	}
-	if bucket.ResetTime.After(time.Unix(0, 0)) {
-		limit.ResetsAt = bucket.ResetTime
+	if reset.After(time.Unix(0, 0)) {
+		limit.ResetsAt = reset
 	}
-	return limit, true
+	return limit, true, nil
+}
+
+func resetOfBucket(text string) (time.Time, error) {
+	if text == "" {
+		return time.Time{}, nil
+	}
+	reset, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("reset_time %q: %w", text, err)
+	}
+	return reset, nil
 }
 
 func windowOf(name string) (contracts.LimitWindow, time.Duration, bool) {
