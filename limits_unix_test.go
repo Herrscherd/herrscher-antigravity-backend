@@ -169,6 +169,10 @@ func TestLimitsFailures(t *testing.T) {
 			script: usageScript(`{"name":"Gemini Models","buckets":[{"window":"5h","remaining_fraction":0.5,"reset_time":"tomorrow"}]}`),
 		},
 		{
+			name:   "a reset time that is not RFC 3339 is refused on an unknown window too",
+			script: usageScript(`{"name":"Gemini Models","buckets":[{"window":"monthly","remaining_fraction":0.5,"reset_time":"tomorrow"},{"window":"5h","remaining_fraction":0.5,"reset_time":""}]}`),
+		},
+		{
 			name:   "a failing command that names no sign in is refused",
 			script: `echo "boom" >&2; exit 3`,
 		},

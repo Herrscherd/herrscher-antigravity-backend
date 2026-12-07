@@ -104,6 +104,10 @@ func parseUsageOutput(data []byte) (contracts.LimitReport, error) {
 }
 
 func limitOfBucket(scope string, bucket usageBucket) (contracts.Limit, bool, error) {
+	reset, err := resetOfBucket(bucket.ResetTime)
+	if err != nil {
+		return contracts.Limit{}, false, err
+	}
 	window, span, known := windowOf(bucket.Window)
 	if !known || bucket.RemainingFraction == nil || !isFinite(*bucket.RemainingFraction) {
 		return contracts.Limit{}, false, nil
@@ -113,10 +117,6 @@ func limitOfBucket(scope string, bucket usageBucket) (contracts.Limit, bool, err
 		Scope:       scope,
 		UsedPercent: usedPercent(*bucket.RemainingFraction),
 		Span:        span,
-	}
-	reset, err := resetOfBucket(bucket.ResetTime)
-	if err != nil {
-		return contracts.Limit{}, false, err
 	}
 	if reset.After(time.Unix(0, 0)) {
 		limit.ResetsAt = reset
