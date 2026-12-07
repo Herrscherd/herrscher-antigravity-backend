@@ -44,11 +44,23 @@ func sameLimit(got, want contracts.Limit) bool {
 		got.ResetsAt.Equal(want.ResetsAt)
 }
 
+func assertLimits(t *testing.T, got contracts.LimitReport, want []contracts.Limit) {
+	t.Helper()
+	if len(got.Limits) != len(want) {
+		t.Fatalf("Limits = %+v, want %+v", got.Limits, want)
+	}
+	for index := range want {
+		if !sameLimit(got.Limits[index], want[index]) {
+			t.Fatalf("Limits[%d] = %+v, want %+v", index, got.Limits[index], want[index])
+		}
+	}
+}
+
 func TestLimitsReadsTheSampleReply(t *testing.T) {
 	reset := time.Date(2026, 12, 8, 6, 54, 52, 0, time.UTC)
 	fiveHourReset := time.Date(2026, 12, 2, 20, 37, 12, 0, time.UTC)
 	want := []contracts.Limit{
-		{Window: contracts.LimitWeekly, Scope: "Gemini", UsedPercent: (1 - 0.4327886402606964) * 100, ResetsAt: reset, Span: 7 * 24 * time.Hour},
+		{Window: contracts.LimitWeekly, Scope: "Gemini", UsedPercent: 56.72113597393036, ResetsAt: reset, Span: 7 * 24 * time.Hour},
 		{Window: contracts.LimitFiveHour, Scope: "Gemini", UsedPercent: 100, ResetsAt: fiveHourReset, Span: 5 * time.Hour},
 		{Window: contracts.LimitFiveHour, Scope: "Claude and GPT", UsedPercent: 0, Span: 5 * time.Hour},
 	}
@@ -59,14 +71,7 @@ func TestLimitsReadsTheSampleReply(t *testing.T) {
 	if report.Plan != "" {
 		t.Fatalf("Plan = %q, want empty", report.Plan)
 	}
-	if len(report.Limits) != len(want) {
-		t.Fatalf("Limits = %+v, want %d limits", report.Limits, len(want))
-	}
-	for index := range want {
-		if !sameLimit(report.Limits[index], want[index]) {
-			t.Fatalf("Limits[%d] = %+v, want %+v", index, report.Limits[index], want[index])
-		}
-	}
+	assertLimits(t, report, want)
 }
 
 func TestLimitsParsesBuckets(t *testing.T) {
@@ -100,6 +105,19 @@ func TestLimitsParsesBuckets(t *testing.T) {
 			script: usageScript(`{"name":"Claude and GPT models","buckets":[{"window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}`),
 			want:   []contracts.Limit{{Window: contracts.LimitFiveHour, Scope: "Claude and GPT", UsedPercent: 0, Span: 5 * time.Hour}},
 		},
+		{
+			name:   "an empty reset time leaves the reset unset and keeps the other buckets",
+			script: usageScript(`{"name":"Gemini Models","buckets":[{"window":"weekly","remaining_fraction":0.5,"reset_time":""},{"window":"5h","remaining_fraction":0.25,"reset_time":"2026-12-02T20:37:12Z"}]}`),
+			want: []contracts.Limit{
+				{Window: contracts.LimitWeekly, Scope: "Gemini", UsedPercent: 50, Span: 7 * 24 * time.Hour},
+				{Window: contracts.LimitFiveHour, Scope: "Gemini", UsedPercent: 75, ResetsAt: time.Date(2026, 12, 2, 20, 37, 12, 0, time.UTC), Span: 5 * time.Hour},
+			},
+		},
+		{
+			name:   "an absent reset time leaves the reset unset",
+			script: usageScript(`{"name":"Gemini Models","buckets":[{"window":"5h","remaining_fraction":0.25}]}`),
+			want:   []contracts.Limit{{Window: contracts.LimitFiveHour, Scope: "Gemini", UsedPercent: 75, Span: 5 * time.Hour}},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -107,14 +125,7 @@ func TestLimitsParsesBuckets(t *testing.T) {
 			if err != nil {
 				t.Fatalf("err = %v", err)
 			}
-			if len(report.Limits) != len(test.want) {
-				t.Fatalf("Limits = %+v, want %+v", report.Limits, test.want)
-			}
-			for index := range test.want {
-				if !sameLimit(report.Limits[index], test.want[index]) {
-					t.Fatalf("Limits[%d] = %+v, want %+v", index, report.Limits[index], test.want[index])
-				}
-			}
+			assertLimits(t, report, test.want)
 		})
 	}
 }
@@ -152,6 +163,10 @@ func TestLimitsFailures(t *testing.T) {
 		{
 			name:   "a reply that is not JSON is refused",
 			script: `echo "not json"`,
+		},
+		{
+			name:   "a reset time that is not RFC 3339 is refused",
+			script: usageScript(`{"name":"Gemini Models","buckets":[{"window":"5h","remaining_fraction":0.5,"reset_time":"tomorrow"}]}`),
 		},
 		{
 			name:   "a failing command that names no sign in is refused",

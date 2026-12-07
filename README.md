@@ -142,7 +142,9 @@ order: a `5h` bucket is the five hour limit, a `weekly` bucket the weekly limit,
 and other windows are skipped. `Scope` is the group name without its ` models`
 suffix (`Gemini`, `Claude and GPT`). `UsedPercent` is the used share of
 `remaining_fraction`, clamped to 0 through 100, and `ResetsAt` is set only when
-the reset is after the Unix epoch. agy names no plan, so `Plan` is empty.
+the reset is after the Unix epoch. An empty or absent `reset_time` leaves
+`ResetsAt` unset and the other buckets are still read; a non-empty `reset_time`
+that is not RFC 3339 is an error. agy names no plan, so `Plan` is empty.
 
 A signed out install, an agy without the `usage` command and a named profile
 report `ErrLimitsUnavailable`. Any other failure, a reply for another command or
