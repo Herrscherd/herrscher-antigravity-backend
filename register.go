@@ -33,6 +33,7 @@ func init() {
 		},
 		Discover: discover,
 		Probe:    probe,
+		Limits:   limits,
 		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			effort, err := effortSetting(cfg)
 			if err != nil {

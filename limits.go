@@ -1,0 +1,151 @@
+package antigravity
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+const (
+	limitsTimeout       = 30 * time.Second
+	usageArgument       = "usage"
+	usageJSONArgument   = "--json"
+	usageCommandName    = "usage"
+	usageWindowFiveHour = "5h"
+	usageWindowWeekly   = "weekly"
+	weeklySpan          = 7 * 24 * time.Hour
+	fiveHourSpan        = 5 * time.Hour
+	modelsGroupSuffix   = " models"
+	pleaseSignInText    = "please sign in"
+	unexpectedUsageText = `unexpected argument "usage"`
+	percentScale        = 100.0
+)
+
+// ErrUnexpectedUsageReply reports a usage reply that names another command than usage.
+var ErrUnexpectedUsageReply = errors.New("unexpected agy usage reply")
+
+type usageReply struct {
+	Command struct {
+		Name string `json:"name"`
+		Data struct {
+			Groups []usageGroup `json:"groups"`
+		} `json:"data"`
+	} `json:"command"`
+}
+
+type usageGroup struct {
+	Name    string        `json:"name"`
+	Buckets []usageBucket `json:"buckets"`
+}
+
+type usageBucket struct {
+	Window            string    `json:"window"`
+	RemainingFraction *float64  `json:"remaining_fraction"`
+	ResetTime         time.Time `json:"reset_time"`
+}
+
+func limits(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
+	if access.Account != "" {
+		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, limitsTimeout)
+	defer cancel()
+	argv := append(slices.Clone(probeCommand(access)), usageArgument, usageJSONArgument)
+	output, err := runBounded(ctx, argv, "", "")
+	if err != nil && usageUnavailable(output) {
+		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
+	}
+	if err != nil {
+		return contracts.LimitReport{}, fmt.Errorf("agy usage: %w", errors.Join(err, ctx.Err()))
+	}
+	if output.stdout.exceeded {
+		return contracts.LimitReport{}, &OutputTooLargeError{Limit: boundedOutputMax}
+	}
+	return parseUsageOutput(output.stdout.data.Bytes())
+}
+
+func usageUnavailable(output *boundedOutput) bool {
+	stderr := output.stderr.data.String()
+	return containsFold(stderr, pleaseSignInText) || containsFold(stderr, unexpectedUsageText)
+}
+
+func parseUsageOutput(data []byte) (contracts.LimitReport, error) {
+	var reply usageReply
+	if err := json.Unmarshal(data, &reply); err != nil {
+		return contracts.LimitReport{}, fmt.Errorf("agy usage: %w", err)
+	}
+	if reply.Command.Name != usageCommandName {
+		return contracts.LimitReport{}, fmt.Errorf("%w: command %q, want %q", ErrUnexpectedUsageReply, reply.Command.Name, usageCommandName)
+	}
+	var reported []contracts.Limit
+	for _, group := range reply.Command.Data.Groups {
+		scope := scopeOfGroup(group.Name)
+		for _, bucket := range group.Buckets {
+			limit, ok := limitOfBucket(scope, bucket)
+			if ok {
+				reported = append(reported, limit)
+			}
+		}
+	}
+	if len(reported) == 0 {
+		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
+	}
+	return contracts.LimitReport{Limits: reported}, nil
+}
+
+func limitOfBucket(scope string, bucket usageBucket) (contracts.Limit, bool) {
+	window, span, known := windowOf(bucket.Window)
+	if !known || bucket.RemainingFraction == nil || !isFinite(*bucket.RemainingFraction) {
+		return contracts.Limit{}, false
+	}
+	limit := contracts.Limit{
+		Window:      window,
+		Scope:       scope,
+		UsedPercent: usedPercent(*bucket.RemainingFraction),
+		Span:        span,
+	}
+	if bucket.ResetTime.After(time.Unix(0, 0)) {
+		limit.ResetsAt = bucket.ResetTime
+	}
+	return limit, true
+}
+
+func windowOf(name string) (contracts.LimitWindow, time.Duration, bool) {
+	switch name {
+	case usageWindowFiveHour:
+		return contracts.LimitFiveHour, fiveHourSpan, true
+	case usageWindowWeekly:
+		return contracts.LimitWeekly, weeklySpan, true
+	}
+	return 0, 0, false
+}
+
+func usedPercent(remainingFraction float64) float64 {
+	return min(max((1-remainingFraction)*percentScale, 0), percentScale)
+}
+
+func scopeOfGroup(name string) string {
+	trimmed := strings.TrimSpace(name)
+	if head, found := cutSuffixFold(trimmed, modelsGroupSuffix); found {
+		return strings.TrimSpace(head)
+	}
+	return trimmed
+}
+
+func cutSuffixFold(text, suffix string) (string, bool) {
+	if len(text) < len(suffix) || !strings.EqualFold(text[len(text)-len(suffix):], suffix) {
+		return text, false
+	}
+	return text[:len(text)-len(suffix)], true
+}
+
+func isFinite(number float64) bool {
+	return !math.IsNaN(number) && !math.IsInf(number, 0)
+}

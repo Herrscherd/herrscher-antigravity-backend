@@ -136,6 +136,18 @@ on the `model` setting when set, in the `dir` setting). A refused sign in is
 with `health.rate_limited`, a `dir` that does not exist is `down`, any other
 failure is `down`, and an answered turn is `ok`.
 
+`Plugin.Limits` runs `agy usage --json` on the `cmd` setting, bounded like the
+other commands (256 KiB of output, 30 s). It reads the buckets of each group in
+order: a `5h` bucket is the five hour limit, a `weekly` bucket the weekly limit,
+and other windows are skipped. `Scope` is the group name without its ` models`
+suffix (`Gemini`, `Claude and GPT`). `UsedPercent` is the used share of
+`remaining_fraction`, clamped to 0 through 100, and `ResetsAt` is set only when
+the reset is after the Unix epoch. agy names no plan, so `Plan` is empty.
+
+A signed out install, an agy without the `usage` command and a named profile
+report `ErrLimitsUnavailable`. Any other failure, a reply for another command or
+an unreadable reply is an error.
+
 ## Quality
 
 `scripts/check.sh` runs the chain of the house Go book: `go mod tidy -diff`,
