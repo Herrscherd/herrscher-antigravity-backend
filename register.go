@@ -31,9 +31,10 @@ func init() {
 				GateWhy: "agy runs headless with --dangerously-skip-permissions, a permission prompt would block the turn",
 			},
 		},
-		Discover: discover,
-		Probe:    probe,
-		Limits:   limits,
+		Declaration: backendDeclaration(),
+		Discover:    discover,
+		Probe:       probe,
+		Limits:      limits,
 		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			effort, err := effortSetting(cfg)
 			if err != nil {
