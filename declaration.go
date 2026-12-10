@@ -23,7 +23,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		},
 		Workspace: workspacePreparer{},
 		Owned: contracts.OwnedPaths{
-			Worktree: []string{agentsFileRelative},
+			Worktree:    []string{agentsFileRelative},
+			Overwritten: []string{agentsFileRelative},
 		},
 	}
 }
