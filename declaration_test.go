@@ -20,3 +20,10 @@ func TestBackendDeclarationSignsInAtFirstLaunch(t *testing.T) {
 		t.Fatalf("status = %v, want none", declaration.Status)
 	}
 }
+
+func TestBackendDeclarationNamesItsUsage(t *testing.T) {
+	usage := backendDeclaration().Usage
+	if usage.Name != "Antigravity" || usage.Glyph != "▲" || usage.Tone != 0xb48cff {
+		t.Fatalf("usage = %+v, want Antigravity, ▲ and tone 0xb48cff", usage)
+	}
+}
