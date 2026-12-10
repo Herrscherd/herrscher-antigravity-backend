@@ -5,7 +5,7 @@ import contracts "github.com/Herrscherd/herrscher-contracts"
 func backendDeclaration() *contracts.BackendDeclaration {
 	return &contracts.BackendDeclaration{
 		Login: contracts.LoginDeclaration{
-			Command: []string{defaultCmd, "login"},
+			Command: []string{defaultCmd},
 			Form:    contracts.LoginBrowser,
 		},
 	}
