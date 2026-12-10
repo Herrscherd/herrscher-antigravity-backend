@@ -21,5 +21,9 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Tone:  usageTone,
 			Order: usageOrder,
 		},
+		Workspace: workspacePreparer{},
+		Owned: contracts.OwnedPaths{
+			Worktree: []string{agentsFileRelative},
+		},
 	}
 }
