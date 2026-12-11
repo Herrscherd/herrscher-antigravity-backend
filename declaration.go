@@ -7,6 +7,8 @@ const (
 	usageGlyph = "▲"
 	usageTone  = 0xb48cff
 	usageOrder = 2
+
+	defaultContextWindow = 200_000
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -21,7 +23,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Tone:  usageTone,
 			Order: usageOrder,
 		},
-		Workspace: workspacePreparer{},
+		Workspace:     workspacePreparer{},
+		ContextWindow: defaultContextWindow,
 		Owned: contracts.OwnedPaths{
 			Worktree:    []string{agentsFileRelative},
 			Overwritten: []string{agentsFileRelative},
