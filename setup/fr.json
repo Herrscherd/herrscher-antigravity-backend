@@ -1,0 +1,28 @@
+[
+  {
+    "id": "antigravity.setup.about",
+    "description": "Description of the Antigravity backend module",
+    "other": "CLI Google Antigravity (agy)"
+  },
+  {
+    "id": "antigravity.setup.intro",
+    "description": "Line of the Antigravity screen that says how the agent signs in",
+    "other": "L'agent se connecte à Antigravity avec votre compte Google, via agy."
+  },
+  {
+    "id": "antigravity.setup.hint",
+    "description": "Hint of the Antigravity screen about the interactive sign in",
+    "other": "agy s'ouvre : connectez-vous, puis quittez-le pour revenir ici."
+  },
+  {
+    "id": "antigravity.setup.login",
+    "description": "Action that opens agy to sign in",
+    "other": "se connecter avec agy"
+  },
+  {
+    "id": "antigravity.setup.ok",
+    "description": "Probe result: agy is signed in and lists models, Count selects the plural form",
+    "one": "agy connecté · 1 modèle",
+    "other": "agy connecté · {{.Count}} modèles"
+  }
+]
