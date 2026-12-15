@@ -15,9 +15,11 @@ var ErrInvalidSetting = errors.New("invalid antigravity setting")
 func init() {
 	contracts.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind:     "antigravity",
-			Category: contracts.CategoryBackend,
-			Status:   contracts.StatusLive,
+			Kind:        "antigravity",
+			DisplayName: "Antigravity",
+			Logo:        "antigravity",
+			Category:    contracts.CategoryBackend,
+			Status:      contracts.StatusLive,
 			Config: []contracts.Setting{
 				{Key: "cmd", Env: envCmd, Help: "base command to run the Antigravity CLI", Default: defaultCmd},
 				{Key: "model", Env: "ANTIGRAVITY_MODEL", Help: "model override"},

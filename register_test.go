@@ -50,3 +50,16 @@ func TestFactoryResumesThePersistedConversation(t *testing.T) {
 		t.Fatal("factory dropped the persisted conversation")
 	}
 }
+
+func TestManifestDeclaresDisplayIdentity(t *testing.T) {
+	for _, p := range contracts.Default.Backends() {
+		if p.Manifest.Kind != "antigravity" {
+			continue
+		}
+		if p.Manifest.DisplayName != "Antigravity" || p.Manifest.Logo != "antigravity" {
+			t.Fatalf("display identity = %q/%q, want Antigravity/antigravity", p.Manifest.DisplayName, p.Manifest.Logo)
+		}
+		return
+	}
+	t.Fatal("antigravity did not self-register into contracts.Default")
+}
