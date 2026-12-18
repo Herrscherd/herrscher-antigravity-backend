@@ -36,6 +36,7 @@ func init() {
 		Declaration: backendDeclaration(),
 		Setup:       setupDeclaration(),
 		Catalog:     setupCatalog{},
+		UI:          uiFolder{},
 		Discover:    discover,
 		Probe:       probe,
 		Limits:      limits,
