@@ -30,7 +30,7 @@ use.
 |---|---|---|
 | `ANTIGRAVITY_CMD` | `agy` | the binary to run, split on spaces |
 | `ANTIGRAVITY_MODEL` | | the model a session gets when it names none, an id of `agy models` |
-| `ANTIGRAVITY_EFFORT` | | `low`, `medium`, `high`, `xhigh` or `max`; any other value fails the factory at start |
+| `ANTIGRAVITY_EFFORT` | | passed as `--effort`; `agy` refuses a value it does not know |
 | `ANTIGRAVITY_DIR` | | the working directory the CLI runs in |
 
 The `resume` setting is declared in the manifest with no environment variable.
@@ -81,7 +81,7 @@ and 4096 distinct calls; the first start past a bound logs one `slog.Warn`.
 The `usage` of the final `result` of `agy` adds up the whole conversation, so it
 is ignored. The `result` event carries the input, output and cache read tokens
 summed over the steps of this turn. `agy` gives
-no price: the catalogue leaves prices unknown and the cost is shown in tokens.
+no price.
 
 A result whose status is not `SUCCESS` ends the turn with a `TurnFailedError`
 holding its error text, such as an unknown model or a sign in that is missing.
@@ -117,8 +117,8 @@ process started by a tool keeps running.
 ## Models and health
 
 `Plugin.Discover` runs `agy models` and reads its `id<TAB>label` lines. A
-signed out install lists nothing, without error. The static catalogue holds the
-models `agy` 1.5.18 listed.
+signed out install lists nothing, without error. No model is written in this
+module.
 
 `Plugin.Probe` runs `agy models`, which needs a sign in:
 
