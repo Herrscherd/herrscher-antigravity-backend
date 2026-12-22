@@ -19,9 +19,14 @@ func registered(t *testing.T) contracts.Plugin {
 }
 
 func TestFactoryLeavesTheEffortToAgy(t *testing.T) {
-	for _, effort := range []string{"", "low", "medium", "High", "newest"} {
-		if _, err := registered(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{"effort": effort}}); err != nil {
-			t.Fatalf("effort %q: %v", effort, err)
+	for setting, want := range map[string]string{"": "", "low": "low", " High ": "high", "newest": "newest"} {
+		backend, err := registered(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{"effort": setting}})
+		if err != nil {
+			t.Fatalf("effort %q: %v", setting, err)
+		}
+		turns, ok := backend.(*responder)
+		if !ok || turns.effort != want {
+			t.Fatalf("effort %q: backend = %+v, want effort %q", setting, backend, want)
 		}
 	}
 }
