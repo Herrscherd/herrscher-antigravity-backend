@@ -42,6 +42,23 @@ exit 1`)
 	}
 }
 
+func TestDiscoverBoundsTheErrorOfTheCLI(t *testing.T) {
+	stub := writeStubScript(t, `printf 'Error: \033[31mpainted\n' >&2
+printf 'Error: %s\n' "$(head -c 1000 /dev/zero | tr '\000' a)" >&2
+exit 1`)
+	_, err := discover(t.Context(), nativeAccess(stub))
+	if err == nil {
+		t.Fatal("a failed listing returned no error")
+	}
+	text := err.Error()
+	if kept := strings.Count(text, strings.Repeat("a", 10)); kept != 30 {
+		t.Fatalf("err = %q, want the first 300 bytes of the reported line", text)
+	}
+	if strings.Contains(text, "\x1b") || strings.Contains(text, "painted") {
+		t.Fatalf("err = %q, want no line with a control character", text)
+	}
+}
+
 func TestDiscoverOverlongListingIsAnError(t *testing.T) {
 	stub := writeStubScript(t, "head -c 300000 /dev/zero | tr '\\000' a")
 	_, err := discover(t.Context(), nativeAccess(stub))
