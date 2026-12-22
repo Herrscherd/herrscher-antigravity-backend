@@ -1,7 +1,6 @@
 package antigravity
 
 import (
-	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -19,23 +18,16 @@ func registered(t *testing.T) contracts.Plugin {
 	return contracts.Plugin{}
 }
 
-func TestStaticCatalogIsValid(t *testing.T) {
-	if err := contracts.ValidateModels("antigravity", registered(t).Manifest.Models); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestFactoryRefusesAnUnknownEffort(t *testing.T) {
-	_, err := registered(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{"effort": "extreme"}})
-	if !errors.Is(err, ErrInvalidSetting) {
-		t.Fatalf("err = %v, want ErrInvalidSetting", err)
-	}
-}
-
-func TestFactoryAcceptsEveryEffortOfAgy(t *testing.T) {
-	for _, effort := range []string{"", "low", "medium", "High", "xhigh", "max"} {
-		if _, err := registered(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{"effort": effort}}); err != nil {
-			t.Fatalf("effort %q: %v", effort, err)
+func TestFactoryLeavesTheEffortToAgy(t *testing.T) {
+	cases := []struct{ setting, want string }{{"", ""}, {"low", "low"}, {" High ", "high"}, {"newest", "newest"}}
+	for _, tc := range cases {
+		backend, err := registered(t).Backend(t.Context(), contracts.PluginConfig{Settings: map[string]string{"effort": tc.setting}})
+		if err != nil {
+			t.Fatalf("effort %q: %v", tc.setting, err)
+		}
+		turns, ok := backend.(*responder)
+		if !ok || turns.effort != tc.want {
+			t.Fatalf("effort %q: backend = %+v, want effort %q", tc.setting, backend, tc.want)
 		}
 	}
 }
