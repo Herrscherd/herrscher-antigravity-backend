@@ -51,7 +51,7 @@ exit 1`)
 		t.Fatal("a failed listing returned no error")
 	}
 	text := err.Error()
-	if kept := strings.Count(text, strings.Repeat("a", 10)); kept != 30 {
+	if !strings.Contains(text, strings.Repeat("a", 300)) || strings.Contains(text, strings.Repeat("a", 301)) {
 		t.Fatalf("err = %q, want the first 300 bytes of the reported line", text)
 	}
 	if strings.Contains(text, "\x1b") || strings.Contains(text, "painted") {
