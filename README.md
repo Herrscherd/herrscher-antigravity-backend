@@ -117,8 +117,10 @@ process started by a tool keeps running.
 ## Models and health
 
 `Plugin.Discover` runs `agy models` and reads its `id<TAB>label` lines. A
-signed out install lists nothing, without error. No model is written in this
-module.
+signed out install answers `contracts.ErrSignedOut`. An account that is signed in
+but that Google refuses (`Eligibility check failed`) is an ordinary error with
+the text of `agy`: signing in again would not list its models. No model is
+written in this module.
 
 `Plugin.Probe` runs `agy models`, which needs a sign in:
 

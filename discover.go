@@ -17,6 +17,8 @@ const (
 	signInText       = "sign in"
 	authRequiredText = "authentication required"
 	authFailedText   = "authentication failed"
+	errorLinePrefix  = "Error: "
+	errorLineMax     = 300
 	boundedWaitDelay = 2 * time.Second
 	boundedOutputMax = 256 << 10
 	envCmd           = "ANTIGRAVITY_CMD"
@@ -50,6 +52,10 @@ func (e *OutputTooLargeError) Error() string {
 	return fmt.Sprintf("agy output is longer than %d bytes", e.Limit)
 }
 
+type reportedError string
+
+func (e reportedError) Error() string { return string(e) }
+
 func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return nil, nil
@@ -57,10 +63,10 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 	base := baseCommand(access.Getenv(envCmd))
 	output, runErr := runBounded(ctx, append(slices.Clone(base), "models"), "", "")
 	if runErr != nil && output.isSignedOut() {
-		return nil, nil
+		return nil, contracts.ErrSignedOut
 	}
 	if runErr != nil {
-		return nil, fmt.Errorf("agy models: %w", errors.Join(runErr, ctx.Err()))
+		return nil, fmt.Errorf("agy models: %w", errors.Join(output.errorLine(), runErr, ctx.Err()))
 	}
 	if output.stdout.exceeded {
 		return nil, &OutputTooLargeError{Limit: boundedOutputMax}
@@ -84,6 +90,16 @@ func runBounded(ctx context.Context, argv []string, dir, stdin string) (*bounded
 
 func (o *boundedOutput) isSignedOut() bool {
 	return o.mentions(signInText) || o.mentions(authRequiredText) || o.mentions(authFailedText)
+}
+
+func (o *boundedOutput) errorLine() error {
+	for line := range strings.Lines(o.stderr.data.String()) {
+		reported, isError := strings.CutPrefix(strings.TrimSpace(line), errorLinePrefix)
+		if isError && !strings.ContainsFunc(reported, isControl) {
+			return reportedError(strings.ToValidUTF8(reported[:min(len(reported), errorLineMax)], ""))
+		}
+	}
+	return nil
 }
 
 func (o *boundedOutput) mentions(lowerText string) bool {
