@@ -57,7 +57,7 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 	base := baseCommand(access.Getenv(envCmd))
 	output, runErr := runBounded(ctx, append(slices.Clone(base), "models"), "", "")
 	if runErr != nil && output.isSignedOut() {
-		return nil, nil
+		return nil, contracts.ErrSignedOut
 	}
 	if runErr != nil {
 		return nil, fmt.Errorf("agy models: %w", errors.Join(runErr, ctx.Err()))

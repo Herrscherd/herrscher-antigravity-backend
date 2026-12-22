@@ -5,6 +5,8 @@ package antigravity
 import (
 	"errors"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestDiscoverRunsTheModelsCommand(t *testing.T) {
@@ -19,12 +21,12 @@ printf '%s' "`+recordedModels+`"`)
 	}
 }
 
-func TestDiscoverSignedOutListsNothingWithoutError(t *testing.T) {
+func TestDiscoverReportsAnAccountToSignIn(t *testing.T) {
 	stub := writeStubScript(t, `echo "Error: Please sign in to view available models. Launch the CLI without arguments to sign in." >&2
 exit 1`)
 	specs, err := discover(t.Context(), nativeAccess(stub))
-	if err != nil || specs != nil {
-		t.Fatalf("specs = %+v, err = %v, want nothing and no error", specs, err)
+	if !errors.Is(err, contracts.ErrSignedOut) || specs != nil {
+		t.Fatalf("specs = %+v, err = %v, want ErrSignedOut", specs, err)
 	}
 }
 

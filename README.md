@@ -117,8 +117,8 @@ process started by a tool keeps running.
 ## Models and health
 
 `Plugin.Discover` runs `agy models` and reads its `id<TAB>label` lines. A
-signed out install lists nothing, without error. No model is written in this
-module.
+signed out install answers `contracts.ErrSignedOut`. No model is written in
+this module.
 
 `Plugin.Probe` runs `agy models`, which needs a sign in:
 
