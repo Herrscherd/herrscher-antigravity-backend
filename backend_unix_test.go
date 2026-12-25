@@ -247,12 +247,9 @@ func hostErrorsOf(t *testing.T, config Config) string {
 	backend := NewBackend(t.Context(), config)
 	os.Stderr = hostStderr
 	_, turnErr := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
-	if err := errors.Join(turnErr, shown.Close()); err != nil {
-		t.Fatal(err)
-	}
-	text, err := os.ReadFile(shown.Name())
-	if err != nil {
-		t.Fatal(err)
+	text, readErr := os.ReadFile(shown.Name())
+	if failure := errors.Join(turnErr, shown.Close(), readErr); failure != nil {
+		t.Fatal(failure)
 	}
 	return string(text)
 }
