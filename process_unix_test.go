@@ -260,7 +260,7 @@ func TestDiscoverDeadlineKillsWholeProcessGroup(t *testing.T) {
 
 func TestASuccessfulListingKillsWhatItLeavesBehind(t *testing.T) {
 	pidPath := grandchildPidFile(t)
-	stub := writeStubScript(t, fmt.Sprintf("sleep 25 > /dev/null 2>&1 &\necho $! > %s\nprintf '%%s' \"%s\"", pidPath, recordedModels))
+	stub := writeStubScript(t, fmt.Sprintf("sleep 25 > /dev/null 2>&1 &\necho $! > %s\nprintf '%%s' '%s'", pidPath, recordedModels))
 
 	specs, err := discover(t.Context(), nativeAccess(stub))
 	if err != nil || len(specs) != 3 {
