@@ -8,13 +8,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func prepareInto(t *testing.T, dir string, workspace contracts.Workspace) error {
+func prepareInto(t *testing.T, dir string, session contracts.Workspace) error {
 	t.Helper()
-	workspace.Dir = dir
-	return workspacePreparer{}.PrepareWorkspace(context.Background(), workspace)
+	session.Dir = dir
+	return workspacePreparer{}.PrepareWorkspace(context.Background(), session)
 }
 
 func mustRead(t *testing.T, path string) string {
@@ -41,7 +42,7 @@ func TestAgentsFileCarriesThePersonaAlone(t *testing.T) {
 	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
-	if got := mustRead(t, filepath.Join(dir, agentsFileRelative)); got != "Tu es Rho." {
+	if got := mustRead(t, filepath.Join(dir, workspace.AgentsFile)); got != "Tu es Rho." {
 		t.Fatalf("AGENTS.md = %q, want the persona alone", got)
 	}
 }
@@ -52,7 +53,7 @@ func TestAgentsFileAppendsTheUserNotes(t *testing.T) {
 	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: &notes}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
-	if got, want := mustRead(t, filepath.Join(dir, agentsFileRelative)), "Tu es Rho.\n\n# User\n\n"+notes; got != want {
+	if got, want := mustRead(t, filepath.Join(dir, workspace.AgentsFile)), "Tu es Rho.\n\n# User\n\n"+notes; got != want {
 		t.Fatalf("AGENTS.md = %q, want %q", got, want)
 	}
 }
@@ -63,7 +64,7 @@ func TestHookIsRefusedBecauseAntigravityHasNoHookFile(t *testing.T) {
 	if !errors.Is(err, ErrUnsupportedHook) {
 		t.Fatalf("err = %v, want ErrUnsupportedHook", err)
 	}
-	if _, statErr := os.Stat(filepath.Join(dir, agentsFileRelative)); !errors.Is(statErr, os.ErrNotExist) {
+	if _, statErr := os.Stat(filepath.Join(dir, workspace.AgentsFile)); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("AGENTS.md was written for a refused hook: %v", statErr)
 	}
 }
@@ -72,7 +73,7 @@ func TestAgentsFileLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 	dir, outside := t.TempDir(), t.TempDir()
 	victim := filepath.Join(outside, "victim.md")
 	mustWrite(t, victim, "original")
-	if err := os.Symlink(victim, filepath.Join(dir, agentsFileRelative)); err != nil {
+	if err := os.Symlink(victim, filepath.Join(dir, workspace.AgentsFile)); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); err == nil {
@@ -86,11 +87,11 @@ func TestAgentsFileLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 func TestAgentsFileLinkedInsideTheWorkspaceIsRefused(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, "elsewhere.md"), "original")
-	if err := os.Symlink("elsewhere.md", filepath.Join(dir, agentsFileRelative)); err != nil {
+	if err := os.Symlink("elsewhere.md", filepath.Join(dir, workspace.AgentsFile)); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); !errors.Is(err, ErrWorkspacePath) {
-		t.Fatalf("err = %v, want ErrWorkspacePath", err)
+	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); !errors.Is(err, workspace.ErrNotRegular) {
+		t.Fatalf("err = %v, want ErrNotRegular", err)
 	}
 	if got := mustRead(t, filepath.Join(dir, "elsewhere.md")); got != "original" {
 		t.Fatalf("the file the link points to was overwritten: %q", got)
@@ -99,13 +100,13 @@ func TestAgentsFileLinkedInsideTheWorkspaceIsRefused(t *testing.T) {
 
 func TestEmptyWorkspaceDirectoryIsRefused(t *testing.T) {
 	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{})
-	if !errors.Is(err, ErrWorkspaceDirEmpty) {
-		t.Fatalf("err = %v, want ErrWorkspaceDirEmpty", err)
+	if !errors.Is(err, workspace.ErrNoDirectory) {
+		t.Fatalf("err = %v, want ErrNoDirectory", err)
 	}
 }
 
 func TestOwnedPathsAreTheFilesThePreparerWrites(t *testing.T) {
-	want := []string{agentsFileRelative}
+	want := []string{workspace.AgentsFile}
 	if got := backendDeclaration().Owned.Worktree; !slices.Equal(got, want) {
 		t.Fatalf("Owned.Worktree = %v, want %v", got, want)
 	}

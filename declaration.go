@@ -1,6 +1,9 @@
 package antigravity
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 const (
 	usageName  = "Antigravity"
@@ -23,8 +26,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		},
 		Workspace: workspacePreparer{},
 		Owned: contracts.OwnedPaths{
-			Worktree:    []string{agentsFileRelative},
-			Overwritten: []string{agentsFileRelative},
+			Worktree:    []string{workspace.AgentsFile},
+			Overwritten: []string{workspace.AgentsFile},
 		},
 	}
 }

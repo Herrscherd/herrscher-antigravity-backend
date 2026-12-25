@@ -1,15 +1,14 @@
 package antigravity
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -19,28 +18,10 @@ const (
 	authFailedText   = "authentication failed"
 	errorLinePrefix  = "Error: "
 	errorLineMax     = 300
-	boundedWaitDelay = 2 * time.Second
-	boundedOutputMax = 256 << 10
 	envCmd           = "ANTIGRAVITY_CMD"
 )
 
 var modelIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
-
-type cappedBuffer struct {
-	data     bytes.Buffer
-	exceeded bool
-}
-
-func (b *cappedBuffer) Write(data []byte) (int, error) {
-	accepted := min(len(data), max(boundedOutputMax-b.data.Len(), 0))
-	if accepted < len(data) {
-		b.exceeded = true
-	}
-	if _, err := b.data.Write(data[:accepted]); err != nil {
-		return 0, err
-	}
-	return len(data), nil
-}
 
 // OutputTooLargeError reports a command of agy whose output is longer than Limit
 // bytes.
@@ -60,50 +41,35 @@ func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contract
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return nil, nil
 	}
-	base := baseCommand(access.Getenv(envCmd))
-	output, runErr := runBounded(ctx, append(slices.Clone(base), "models"), "", "")
-	if runErr != nil && output.isSignedOut() {
+	output, runErr := listModels(ctx, child.SplitCommand(access.Getenv(envCmd), defaultCmd))
+	if runErr != nil && isSignedOut(output) {
 		return nil, contracts.ErrSignedOut
 	}
 	if runErr != nil {
-		return nil, fmt.Errorf("agy models: %w", errors.Join(output.errorLine(), runErr, ctx.Err()))
+		return nil, fmt.Errorf("agy models: %w", errors.Join(errorLine(output), runErr, ctx.Err()))
 	}
-	if output.stdout.exceeded {
-		return nil, &OutputTooLargeError{Limit: boundedOutputMax}
+	if output.IsStdoutCut {
+		return nil, &OutputTooLargeError{Limit: child.CaptureLimit}
 	}
-	return parseModelsOutput(output.stdout.data.String()), nil
+	return parseModelsOutput(output.Stdout), nil
 }
 
-type boundedOutput struct {
-	stdout cappedBuffer
-	stderr cappedBuffer
+func listModels(ctx context.Context, base []string) (child.Output, error) {
+	return child.Command{Argv: append(slices.Clone(base), "models")}.Capture(ctx, "", child.CaptureLimit)
 }
 
-func runBounded(ctx context.Context, argv []string, dir, stdin string) (*boundedOutput, error) {
-	output := &boundedOutput{}
-	cmd := turnCommand(ctx, argv, dir, &output.stderr)
-	cmd.Stdin = strings.NewReader(stdin)
-	cmd.Stdout = &output.stdout
-	cmd.WaitDelay = boundedWaitDelay
-	return output, cmd.Run()
+func isSignedOut(output child.Output) bool {
+	return output.Mentions(signInText) || output.Mentions(authRequiredText) || output.Mentions(authFailedText)
 }
 
-func (o *boundedOutput) isSignedOut() bool {
-	return o.mentions(signInText) || o.mentions(authRequiredText) || o.mentions(authFailedText)
-}
-
-func (o *boundedOutput) errorLine() error {
-	for line := range strings.Lines(o.stderr.data.String()) {
+func errorLine(output child.Output) error {
+	for line := range strings.Lines(output.Stderr) {
 		reported, isError := strings.CutPrefix(strings.TrimSpace(line), errorLinePrefix)
 		if isError && !strings.ContainsFunc(reported, isControl) {
 			return reportedError(strings.ToValidUTF8(reported[:min(len(reported), errorLineMax)], ""))
 		}
 	}
 	return nil
-}
-
-func (o *boundedOutput) mentions(lowerText string) bool {
-	return containsFold(o.stdout.data.String(), lowerText) || containsFold(o.stderr.data.String(), lowerText)
 }
 
 func containsFold(output, lowerText string) bool {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -58,22 +59,21 @@ func limits(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitR
 	ctx, cancel := context.WithTimeout(ctx, limitsTimeout)
 	defer cancel()
 	argv := append(slices.Clone(probeCommand(access)), usageArgument, usageJSONArgument)
-	output, err := runBounded(ctx, argv, "", "")
+	output, err := child.Command{Argv: argv}.Capture(ctx, "", child.CaptureLimit)
 	if err != nil && usageUnavailable(output) {
 		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
 	if err != nil {
 		return contracts.LimitReport{}, fmt.Errorf("agy usage: %w", errors.Join(err, ctx.Err()))
 	}
-	if output.stdout.exceeded {
-		return contracts.LimitReport{}, &OutputTooLargeError{Limit: boundedOutputMax}
+	if output.IsStdoutCut {
+		return contracts.LimitReport{}, &OutputTooLargeError{Limit: child.CaptureLimit}
 	}
-	return parseUsageOutput(output.stdout.data.Bytes())
+	return parseUsageOutput([]byte(output.Stdout))
 }
 
-func usageUnavailable(output *boundedOutput) bool {
-	stderr := output.stderr.data.String()
-	return containsFold(stderr, pleaseSignInText) || containsFold(stderr, unexpectedUsageText)
+func usageUnavailable(output child.Output) bool {
+	return containsFold(output.Stderr, pleaseSignInText) || containsFold(output.Stderr, unexpectedUsageText)
 }
 
 func parseUsageOutput(data []byte) (contracts.LimitReport, error) {

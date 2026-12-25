@@ -1,15 +1,12 @@
 package antigravity
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io/fs"
-	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -108,30 +105,4 @@ func TestDiscoverStopsWhenDeadlinePasses(t *testing.T) {
 	if elapsed := time.Since(started); elapsed > 10*time.Second {
 		t.Fatalf("discover took %v past its deadline", elapsed)
 	}
-}
-
-func TestKillAfterTreeFailureLogsAndKillsProcess(t *testing.T) {
-	logged := captureLog(t)
-	cmd := exec.CommandContext(t.Context(), fakeHangingSelf(t), "models")
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	if err := killAfterTreeFailure(cmd.Process, errors.New("taskkill refused")); err != nil {
-		t.Fatal(err)
-	}
-	if waitErr := cmd.Wait(); waitErr == nil {
-		t.Fatal("process survived its kill")
-	}
-	if !strings.Contains(logged.String(), "taskkill failed") {
-		t.Fatalf("fallback kill not logged: %s", logged)
-	}
-}
-
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var buf bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-	return &buf
 }

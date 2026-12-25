@@ -20,8 +20,8 @@ agy
 herrscher plugin add github.com/Herrscherd/herrscher-antigravity-backend
 ```
 
-Building the module needs the Go toolchain go1.27.4: `go.mod` pins it with
-`toolchain go1.27.4`, and a `go` command older than that fetches it on first
+Building the module needs the Go toolchain go1.27.5: `go.mod` pins it with
+`toolchain go1.27.5`, and a `go` command older than that fetches it on first
 use.
 
 ## Configuration
@@ -105,13 +105,15 @@ stderr is discarded unless `Verbose` is set and never folded into an error. A
 stream line longer than 16 MiB ends the turn with a `LineTooLongError`, and a
 stream that stops before its `result` ends it with a `StreamEndedError`.
 
-Each turn child starts in its own process group on Unix. The group is killed as
+The life of a turn child belongs to the package
+[`child`](https://pkg.go.dev/github.com/Herrscherd/herrscher-backend-kit/child) of
+herrscher-backend-kit. Each child starts in its own process group on Unix. The group is killed as
 soon as the direct child exits or the turn stops early, so a background process
 left by a tool dies with the turn. A descendant that escaped the group and still
-holds stdout gets one second before the read is cut. Outside Unix the child and
+holds stdout gets one second before the read is cut. On Windows the child and
 its descendants are killed as a tree with `taskkill /T /F` only when the turn is
 cut early (a cancelled context, a read error or the grace after the result).
-After a turn that ends normally nothing is killed outside Unix, so a background
+After a turn that ends normally nothing is killed on Windows, so a background
 process started by a tool keeps running.
 
 ## Models and health
