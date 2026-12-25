@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -214,4 +215,44 @@ func TestTurnRunsInTheConfiguredDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertRanIn(t, dir)
+}
+
+const answeredResultLine = `printf '{"event":"result","result":{"conversation_id":"c","status":"SUCCESS","response":"answer","error":""}}\n'`
+
+func TestAnAnsweredTurnOfACLIThatFailsIsAFailure(t *testing.T) {
+	stub := writeStubScript(t, "cat > /dev/null\n"+answeredResultLine+"\nexit 3")
+	_, err := NewBackend(t.Context(), Config{Cmd: stub}).Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	if exit, isExit := errors.AsType[*exec.ExitError](err); !isExit || exit.ExitCode() != 3 {
+		t.Fatalf("err = %v, want the exit code 3", err)
+	}
+}
+
+func TestOnlyAVerboseTurnShowsTheErrorsOfTheCLI(t *testing.T) {
+	stub := writeStubScript(t, "cat > /dev/null\necho diagnostic >&2\n"+answeredResultLine)
+	for isVerbose, want := range map[bool]string{true: "diagnostic\n", false: ""} {
+		if shown := hostErrorsOf(t, Config{Cmd: stub, Verbose: isVerbose}); shown != want {
+			t.Errorf("verbose %t: the host shows %q, want %q", isVerbose, shown, want)
+		}
+	}
+}
+
+func hostErrorsOf(t *testing.T, config Config) string {
+	t.Helper()
+	shown, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostStderr := os.Stderr
+	os.Stderr = shown
+	backend := NewBackend(t.Context(), config)
+	os.Stderr = hostStderr
+	_, turnErr := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	if err := errors.Join(turnErr, shown.Close()); err != nil {
+		t.Fatal(err)
+	}
+	text, err := os.ReadFile(shown.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
 }
