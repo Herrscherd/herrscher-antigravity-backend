@@ -257,3 +257,14 @@ func TestDiscoverDeadlineKillsWholeProcessGroup(t *testing.T) {
 	}
 	assertGrandchildGone(t, readGrandchildPid(t, pidPath))
 }
+
+func TestASuccessfulListingKillsWhatItLeavesBehind(t *testing.T) {
+	pidPath := grandchildPidFile(t)
+	stub := writeStubScript(t, fmt.Sprintf("sleep 25 > /dev/null 2>&1 &\necho $! > %s\nprintf '%%s' '%s'", pidPath, recordedModels))
+
+	specs, err := discover(t.Context(), nativeAccess(stub))
+	if err != nil || len(specs) != 3 {
+		t.Fatalf("specs = %+v, err = %v, want the three listed models", specs, err)
+	}
+	assertGrandchildGone(t, readGrandchildPid(t, pidPath))
+}

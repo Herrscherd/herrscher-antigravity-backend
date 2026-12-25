@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -44,25 +45,23 @@ func probe(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeRep
 }
 
 func probeCommand(access contracts.ProbeAccess) []string {
-	if configured := access.Config.Get("cmd"); configured != "" {
-		return baseCommand(configured)
+	configured := access.Config.Get("cmd")
+	if configured == "" && access.Getenv != nil {
+		configured = access.Getenv(envCmd)
 	}
-	if access.Getenv == nil {
-		return baseCommand("")
-	}
-	return baseCommand(access.Getenv(envCmd))
+	return child.SplitCommand(configured, defaultCmd)
 }
 
 func modelsReport(ctx context.Context, base []string) (contracts.ProbeReport, bool) {
-	output, err := runBounded(ctx, append(slices.Clone(base), "models"), "", "")
+	output, err := listModels(ctx, base)
 	switch {
-	case err != nil && output.isSignedOut():
+	case err != nil && isSignedOut(output):
 		return signedOutReport(base), false
 	case err != nil:
 		return failureReport(ctx, err), false
-	case output.stdout.exceeded:
+	case output.IsStdoutCut:
 		return unreachableReport(contracts.HealthDown, reasonOutputTooLarge), false
-	case len(parseModelsOutput(output.stdout.data.String())) == 0:
+	case len(parseModelsOutput(output.Stdout)) == 0:
 		return unreachableReport(contracts.HealthDegraded, reasonNoModel), false
 	}
 	return connectedReport(), true
@@ -102,32 +101,32 @@ func deepFailure(ctx context.Context, base []string, config contracts.PluginConf
 	if model := config.Get("model"); model != "" {
 		argv = append(argv, "--model", model)
 	}
-	output, err := runBounded(ctx, argv, dir, input)
+	output, err := child.Command{Argv: argv, Dir: dir}.Capture(ctx, input, child.CaptureLimit)
 	if err == nil && isAnsweredTurn(output) {
 		return contracts.ProbeReport{}, false
 	}
 	switch {
-	case output.isSignedOut():
+	case isSignedOut(output):
 		return contracts.ProbeReport{
 			State:  contracts.HealthDown,
 			Detail: contracts.Notice{Code: contracts.CodeHealthCredentialsRefused},
 			Remedy: loginRemedy(base),
 		}, true
-	case output.mentions(rateLimitText), output.mentions(quotaText):
+	case output.Mentions(rateLimitText), output.Mentions(quotaText):
 		return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}, true
 	case err != nil:
 		return failureReport(ctx, err), true
-	case output.stdout.exceeded:
+	case output.IsStdoutCut:
 		return unreachableReport(contracts.HealthDown, reasonOutputTooLarge), true
 	}
 	return unreachableReport(contracts.HealthDown, reasonTurnFailed), true
 }
 
-func isAnsweredTurn(output *boundedOutput) bool {
-	if output.stdout.exceeded {
+func isAnsweredTurn(output child.Output) bool {
+	if output.IsStdoutCut {
 		return false
 	}
-	lines := strings.Split(strings.TrimSpace(output.stdout.data.String()), "\n")
+	lines := strings.Split(strings.TrimSpace(output.Stdout), "\n")
 	var event wireEvent
 	if json.Unmarshal([]byte(lines[len(lines)-1]), &event) != nil || event.Result == nil {
 		return false

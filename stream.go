@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -137,9 +138,9 @@ func readTurn(reader *bufio.Reader, resumed string, onEvent func(contracts.Backe
 	state := turnState{resumed: resumed, emitter: eventEmitter{onEvent: onEvent}}
 	var skipped int
 	for {
-		line, err := readLine(reader)
-		if _, isTooLong := errors.AsType[*LineTooLongError](err); isTooLong {
-			return turnResult{}, err
+		line, err := child.ReadLine(reader, maxStreamLine)
+		if errors.Is(err, child.ErrLineTooLong) {
+			return turnResult{}, &LineTooLongError{Limit: maxStreamLine}
 		}
 		if len(bytes.TrimSpace(line)) > 0 {
 			var event wireEvent
@@ -151,20 +152,6 @@ func readTurn(reader *bufio.Reader, resumed string, onEvent func(contracts.Backe
 		}
 		if err != nil {
 			return turnResult{Conversation: state.conversation}, &StreamEndedError{Unparsable: skipped, Cause: err}
-		}
-	}
-}
-
-func readLine(reader *bufio.Reader) ([]byte, error) {
-	var line []byte
-	for {
-		chunk, err := reader.ReadSlice('\n')
-		if len(line)+len(chunk) > maxStreamLine {
-			return nil, &LineTooLongError{Limit: maxStreamLine}
-		}
-		line = append(line, chunk...)
-		if !errors.Is(err, bufio.ErrBufferFull) {
-			return line, err
 		}
 	}
 }

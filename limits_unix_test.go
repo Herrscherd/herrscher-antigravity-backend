@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -231,17 +232,10 @@ func TestScopeOfGroup(t *testing.T) {
 }
 
 func TestUsageUnavailableMatchesOnlyStderr(t *testing.T) {
-	output := &boundedOutput{}
-	if _, err := output.stdout.Write([]byte(pleaseSignInText)); err != nil {
-		t.Fatal(err)
-	}
-	if usageUnavailable(output) {
+	if usageUnavailable(child.Output{Stdout: pleaseSignInText}) {
 		t.Fatal("a sign in named on stdout is unavailable")
 	}
-	if _, err := output.stderr.Write([]byte(strings.ToUpper(pleaseSignInText))); err != nil {
-		t.Fatal(err)
-	}
-	if !usageUnavailable(output) {
+	if !usageUnavailable(child.Output{Stderr: strings.ToUpper(pleaseSignInText)}) {
 		t.Fatal("a sign in named on stderr is not unavailable")
 	}
 }
