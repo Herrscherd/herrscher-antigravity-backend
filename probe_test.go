@@ -4,6 +4,7 @@ package antigravity
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -31,6 +32,29 @@ func TestProbeSignedOutNamesTheLoginCommand(t *testing.T) {
 	report := probeWith(t, `echo "Error: Please sign in to view available models." >&2; exit 1`, false)
 	if report.State != contracts.HealthOff || report.Detail.Code != contracts.CodeHealthNotLoggedIn || report.Remedy.Code != contracts.CodeHealthRemedyRun {
 		t.Fatalf("report = %+v", report)
+	}
+}
+
+func TestTheProbedCommandComesFromTheSettingsThenTheEnvironment(t *testing.T) {
+	fromEnvironment := func(name string) string {
+		return map[string]string{envCmd: "from-env --flag"}[name]
+	}
+	tests := map[string]struct {
+		settings map[string]string
+		getenv   func(string) string
+		want     []string
+	}{
+		"both set":              {map[string]string{"cmd": "from-settings"}, fromEnvironment, []string{"from-settings"}},
+		"only the environment":  {nil, fromEnvironment, []string{"from-env", "--flag"}},
+		"no environment to ask": {nil, nil, []string{defaultCmd}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			got := probeCommand(contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: tc.settings}, Getenv: tc.getenv})
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("command = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
