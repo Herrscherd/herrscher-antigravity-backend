@@ -196,3 +196,22 @@ func withShortExitGrace(t *testing.T, backend contracts.Backend) contracts.Backe
 	agy.exitGrace = shortExitGrace
 	return agy
 }
+
+const leaveMarkInDirectory = "touch ran-here"
+
+func assertRanIn(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(dir, "ran-here")); err != nil {
+		t.Fatalf("agy did not run in its working directory: %v", err)
+	}
+}
+
+func TestTurnRunsInTheConfiguredDirectory(t *testing.T) {
+	dir := t.TempDir()
+	stub := writeStubScript(t, "cat > /dev/null\n"+leaveMarkInDirectory+"\n"+turnResultLine)
+	backend := NewBackend(t.Context(), Config{Cmd: stub, Dir: dir})
+	if _, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	assertRanIn(t, dir)
+}

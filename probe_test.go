@@ -91,3 +91,13 @@ func TestDeepProbeMissingDirectoryIsDown(t *testing.T) {
 		t.Fatalf("report = %+v", report)
 	}
 }
+
+func TestDeepProbeRunsItsTurnInTheConfiguredDirectory(t *testing.T) {
+	stub := writeStubScript(t, signedInModels+"\n"+leaveMarkInDirectory+"\n"+answeredTurn)
+	settings := map[string]string{"cmd": stub, "dir": t.TempDir()}
+	report := probe(t.Context(), contracts.ProbeAccess{Config: contracts.PluginConfig{Settings: settings}, Deep: true})
+	if report.State != contracts.HealthOK {
+		t.Fatalf("report = %+v, want ok", report)
+	}
+	assertRanIn(t, settings["dir"])
+}

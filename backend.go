@@ -89,10 +89,9 @@ func (r *responder) Respond(ctx context.Context, message contracts.Prompt, onEve
 		return readTurn(bufio.NewReader(out), resumed, onEvent)
 	})
 	isCutAfterResult := readErr == nil && !exitsWithin(run, r.exitGrace)
-	drainErr := run.Drain()
 	waitErr := exitError(run.Wait(), isCutAfterResult)
 	r.setConversation(turn.Conversation)
-	return turn.Text, turnOutcome(turn, readErr, drainErr, waitErr)
+	return turn.Text, turnOutcome(turn, readErr, waitErr)
 }
 
 func exitsWithin(run *child.Run, grace time.Duration) bool {
@@ -114,10 +113,7 @@ func exitError(err error, isCutAfterResult bool) error {
 	return err
 }
 
-func turnOutcome(turn turnResult, readErr, drainErr, waitErr error) error {
-	if readErr == nil {
-		readErr = drainErr
-	}
+func turnOutcome(turn turnResult, readErr, waitErr error) error {
 	switch {
 	case turn.Failure != "":
 		return &TurnFailedError{Message: turn.Failure}
