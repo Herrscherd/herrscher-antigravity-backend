@@ -45,13 +45,11 @@ func probe(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeRep
 }
 
 func probeCommand(access contracts.ProbeAccess) []string {
-	if configured := access.Config.Get("cmd"); configured != "" {
-		return child.SplitCommand(configured, defaultCmd)
+	configured := access.Config.Get("cmd")
+	if configured == "" && access.Getenv != nil {
+		configured = access.Getenv(envCmd)
 	}
-	if access.Getenv == nil {
-		return []string{defaultCmd}
-	}
-	return child.SplitCommand(access.Getenv(envCmd), defaultCmd)
+	return child.SplitCommand(configured, defaultCmd)
 }
 
 func modelsReport(ctx context.Context, base []string) (contracts.ProbeReport, bool) {
