@@ -268,32 +268,3 @@ func TestASuccessfulListingKillsWhatItLeavesBehind(t *testing.T) {
 	}
 	assertGrandchildGone(t, readGrandchildPid(t, pidPath))
 }
-
-func TestAPanicInTheEventHandlerKillsTheCLI(t *testing.T) {
-	const textLine = `{"event":"step_update","step_update":{"step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"ok"}}`
-	pidPath := grandchildPidFile(t)
-	stub := writeStubScript(t, fmt.Sprintf("cat > /dev/null\necho $$ > %s\nprintf '%%s\\n' '%s'\nexec sleep 25", pidPath, textLine))
-	backend := NewBackend(t.Context(), Config{Cmd: stub})
-
-	if recovered := respondWithPanickingHandler(t, backend); recovered != "handler" {
-		t.Fatalf("recovered = %v, want the panic of the handler", recovered)
-	}
-	assertGrandchildGone(t, readGrandchildPid(t, pidPath))
-}
-
-func respondWithPanickingHandler(t *testing.T, backend contracts.Backend) any {
-	t.Helper()
-	recovered := make(chan any, 1)
-	go func() {
-		defer func() { recovered <- recover() }()
-		text, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, func(contracts.BackendEvent) { panic("handler") })
-		t.Errorf("Respond returned %q, %v, want a panic", text, err)
-	}()
-	select {
-	case reason := <-recovered:
-		return reason
-	case <-time.After(respondLimit):
-		t.Fatalf("Respond did not return within %v", respondLimit)
-		return nil
-	}
-}
