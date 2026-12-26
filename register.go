@@ -16,6 +16,8 @@ func init() {
 			Logo:        "antigravity",
 			Category:    contracts.CategoryBackend,
 			Status:      contracts.StatusLive,
+			Maker:       "Google",
+			Access:      contracts.AccessSubscription,
 			Config: []contracts.Setting{
 				{Key: "cmd", Env: envCmd, Help: "base command to run the Antigravity CLI", Default: defaultCmd},
 				{Key: "model", Env: "ANTIGRAVITY_MODEL", Help: "model override"},
