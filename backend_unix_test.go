@@ -198,7 +198,7 @@ func withShortExitGrace(t *testing.T, backend contracts.Backend) contracts.Backe
 	return agy
 }
 
-const leaveMarkInDirectory = "touch ran-here"
+const leaveMarkInDirectory = `[ "$1" = --version ] || touch ran-here`
 
 func assertRanIn(t *testing.T, dir string) {
 	t.Helper()
