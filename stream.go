@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -108,7 +109,7 @@ type turnState struct {
 	conversation string
 	emitter      eventEmitter
 	text         textBlocks
-	tools        toolCallTracker
+	tools        toolcall.Tracker
 	usage        turnUsage
 }
 
@@ -219,14 +220,13 @@ func (s *turnState) emitText(block string) {
 func (s *turnState) tool(step wireStep, phase stepState) {
 	name := toolName(step)
 	callID := toolCallID(step.StepIndex)
-	if phase == stepActive {
+	if !s.tools.IsSeen(callID) {
 		s.startTool(callID, name, step.ToolInfo)
+	}
+	if phase == stepActive {
 		return
 	}
-	if !s.tools.isOpen(callID) {
-		s.startTool(callID, name, step.ToolInfo)
-	}
-	tool, open := s.tools.finish(callID)
+	tool, open := s.tools.Finish(callID)
 	if !open {
 		return
 	}
@@ -235,12 +235,9 @@ func (s *turnState) tool(step wireStep, phase stepState) {
 }
 
 func (s *turnState) startTool(callID, name string, info *wireTool) {
-	if s.tools.isKnown(callID) {
-		return
-	}
 	detail := toolSummary(info)
 	started := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: name, Detail: detail}
-	if s.tools.begin(callID, name) {
+	if s.tools.Begin(callID, name) {
 		started.ToolCall = &contracts.ToolCall{ID: callID, Tool: name, Detail: detail, State: contracts.ToolCallStarted}
 	}
 	s.emitter.emit(started)

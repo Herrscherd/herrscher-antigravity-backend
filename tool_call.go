@@ -2,18 +2,15 @@ package antigravity
 
 import (
 	"encoding/json"
-	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const (
-	maxOpenToolCalls  = 256
-	maxSeenToolCalls  = 4096
-	maxToolNameBytes  = 256
 	maxToolErrorRunes = 200
 	maxSummaryRunes   = 500
 	runCommandTool    = "run_command"
@@ -45,59 +42,6 @@ func parseStepState(text string) (stepState, bool) {
 
 var commandExitCode = regexp.MustCompile(`(?m)^Command exited with code (-?\d+)\.`)
 
-type toolCallTracker struct {
-	open      map[string]string
-	seen      map[string]struct{}
-	openBound boundWarning
-	seenBound boundWarning
-}
-
-type boundWarning struct {
-	reported bool
-}
-
-func (w *boundWarning) warnOnce(bound string, limit int) {
-	if w.reported {
-		return
-	}
-	w.reported = true
-	slog.Warn("tool calls reach a bound of the turn, later starts carry no lifecycle", "bound", bound, "limit", limit)
-}
-
-func (t *toolCallTracker) isKnown(callID string) bool {
-	_, known := t.seen[callID]
-	return known
-}
-
-func (t *toolCallTracker) isOpen(callID string) bool {
-	_, open := t.open[callID]
-	return open
-}
-
-func (t *toolCallTracker) begin(callID, tool string) bool {
-	if len(t.seen) >= maxSeenToolCalls {
-		t.seenBound.warnOnce("max_seen", maxSeenToolCalls)
-		return false
-	}
-	if t.seen == nil {
-		t.seen = make(map[string]struct{})
-		t.open = make(map[string]string)
-	}
-	t.seen[callID] = struct{}{}
-	if len(t.open) >= maxOpenToolCalls {
-		t.openBound.warnOnce("max_open", maxOpenToolCalls)
-		return false
-	}
-	t.open[callID] = tool
-	return true
-}
-
-func (t *toolCallTracker) finish(callID string) (string, bool) {
-	tool, open := t.open[callID]
-	delete(t.open, callID)
-	return tool, open
-}
-
 func toolCallID(stepIndex int) string {
 	return "step-" + strconv.Itoa(stepIndex)
 }
@@ -107,7 +51,7 @@ func toolName(step wireStep) string {
 	if name == "" && step.ToolInfo != nil {
 		name = strings.TrimSpace(step.ToolInfo.Name)
 	}
-	if name == "" || len(name) > maxToolNameBytes || firstLine(name) != name {
+	if name == "" || len(name) > toolcall.MaxNameBytes || firstLine(name) != name {
 		return unnamedTool
 	}
 	return name
