@@ -6,10 +6,11 @@ import (
 )
 
 const (
-	usageName  = "Antigravity"
-	usageGlyph = "▲"
-	usageTone  = 0xb48cff
-	usageOrder = 2
+	usageName   = "Antigravity"
+	usageGlyph  = "▲"
+	usageTone   = 0xb48cff
+	usageOrder  = 2
+	loginIssuer = "Google"
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -17,6 +18,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Login: contracts.LoginDeclaration{
 			Command: []string{defaultCmd},
 			Form:    contracts.LoginBrowser,
+			Issuer:  loginIssuer,
 		},
 		Usage: contracts.UsageDeclaration{
 			Name:  usageName,
