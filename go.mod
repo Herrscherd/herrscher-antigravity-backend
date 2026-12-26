@@ -16,6 +16,6 @@ require (
 )
 
 require (
-	github.com/Herrscherd/herrscher-backend-kit v0.2.0
-	github.com/Herrscherd/herrscher-contracts v0.129.0
+	github.com/Herrscherd/herrscher-backend-kit v0.3.0
+	github.com/Herrscherd/herrscher-contracts v0.132.0
 )

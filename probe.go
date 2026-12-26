@@ -35,7 +35,16 @@ func probe(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeRep
 		report = deepReport(ctx, base, access.Config, report)
 	}
 	report.Latency = time.Since(started)
+	report.Version = cliVersion(ctx, base)
 	return report
+}
+
+func cliVersion(ctx context.Context, base []string) string {
+	output, err := child.Command{Argv: append(slices.Clone(base), "--version")}.Capture(ctx, "", child.CaptureLimit)
+	if err != nil {
+		return ""
+	}
+	return health.Version(output.Stdout)
 }
 
 func probeCommand(access contracts.ProbeAccess) []string {
