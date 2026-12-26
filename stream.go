@@ -238,7 +238,7 @@ func (s *turnState) startTool(callID, name string, info *wireTool) {
 	detail := toolSummary(info)
 	started := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: name, Detail: detail}
 	if s.tools.Begin(callID, name) {
-		started.ToolCall = &contracts.ToolCall{ID: callID, Tool: name, Detail: detail, State: contracts.ToolCallStarted}
+		started.ToolCall = &contracts.ToolCall{ID: callID, Tool: name, Detail: detail, Command: shellCommand(name, info), State: contracts.ToolCallStarted}
 	}
 	s.emitter.emit(started)
 }

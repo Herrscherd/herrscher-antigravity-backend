@@ -164,6 +164,76 @@ func TestCommandWithNonZeroExitFails(t *testing.T) {
 	}
 }
 
+func TestShellStartCarriesItsWholeMultilineCommand(t *testing.T) {
+	const command = "set -e\ngo test ./...\ngo vet ./..."
+	stream := `{"event":"step_update","step_update":{"step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"set -e\ngo test ./...\ngo vet ./..."}}}}
+{"event":"result","result":{"conversation_id":"c","status":"SUCCESS","response":"done"}}
+`
+	_, events, err := replay(t, stream, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts := eventsOfKind(events, contracts.BackendKindTool)
+	if len(starts) != 1 || starts[0].ToolCall == nil {
+		t.Fatalf("starts = %+v, want one started call", starts)
+	}
+	if got := starts[0].ToolCall.Command; got != command {
+		t.Fatalf("command = %q, want the whole command %q", got, command)
+	}
+}
+
+func TestNonShellStartCarriesNoCommand(t *testing.T) {
+	stream := `{"event":"step_update","step_update":{"step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"list_dir","tool_info":{"name":"list_dir","parameters":{"CommandLine":"rm -rf /"}}}}
+{"event":"result","result":{"conversation_id":"c","status":"SUCCESS","response":"done"}}
+`
+	_, events, err := replay(t, stream, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts := eventsOfKind(events, contracts.BackendKindTool)
+	if len(starts) != 1 || starts[0].ToolCall == nil {
+		t.Fatalf("starts = %+v, want one started call", starts)
+	}
+	if got := starts[0].ToolCall.Command; got != "" {
+		t.Fatalf("command = %q, want none for a non-shell tool", got)
+	}
+}
+
+func TestShellStartWithNonTextCommandKeepsTheCall(t *testing.T) {
+	stream := `{"event":"step_update","step_update":{"step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":42}}}}
+{"event":"result","result":{"conversation_id":"c","status":"SUCCESS","response":"done"}}
+`
+	_, events, err := replay(t, stream, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts := eventsOfKind(events, contracts.BackendKindTool)
+	if len(starts) != 1 || starts[0].ToolCall == nil {
+		t.Fatalf("starts = %+v, want one started call", starts)
+	}
+	if got := starts[0].ToolCall.Command; got != "" {
+		t.Fatalf("command = %q, want none for a non-text command", got)
+	}
+}
+
+func TestShellFinishCarriesNoCommand(t *testing.T) {
+	stream := `{"event":"step_update","step_update":{"step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"go test ./..."}}}}
+{"event":"step_update","step_update":{"step_index":2,"state":"DONE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"go test ./..."},"output":"ok"}}}
+{"event":"result","result":{"conversation_id":"c","status":"SUCCESS","response":"done"}}
+`
+	_, events, err := replay(t, stream, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	if len(done) != 1 || done[0].ToolCall == nil {
+		t.Fatalf("finishes = %+v, want one finished call", done)
+	}
+	if got := done[0].ToolCall.Command; got != "" {
+		t.Fatalf("finished command = %q, want none", got)
+	}
+}
+
 func TestRepeatedToolUpdateClosesTheCallOnce(t *testing.T) {
 	update := `{"event":"step_update","step_update":{"step_index":3,"state":"DONE","step_type":"tool","tool_name":"list_dir"}}` + "\n"
 	stream := update + update + `{"event":"result","result":{"status":"SUCCESS"}}` + "\n"
