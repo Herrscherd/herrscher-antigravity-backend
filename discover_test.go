@@ -81,6 +81,9 @@ func TestMain(m *testing.M) {
 		time.Sleep(time.Hour)
 		os.Exit(0)
 	}
+	if versionLine, isFakeCLI := os.LookupEnv(fakeVersionEnv); isFakeCLI {
+		os.Exit(answerAsAgy(os.Args[1:], versionLine))
+	}
 	os.Exit(m.Run())
 }
 
