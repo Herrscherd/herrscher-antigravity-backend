@@ -70,6 +70,17 @@ func toolSummary(info *wireTool) string {
 	return ""
 }
 
+func shellCommand(name string, info *wireTool) string {
+	if name != runCommandTool || info == nil {
+		return ""
+	}
+	var command string
+	if json.Unmarshal(info.Parameters["CommandLine"], &command) != nil {
+		return ""
+	}
+	return command
+}
+
 type toolResult struct {
 	state  contracts.ToolCallState
 	reason string
