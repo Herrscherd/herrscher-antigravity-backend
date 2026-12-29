@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -38,7 +39,7 @@ type Config struct {
 
 // NewBackend builds a configured Antigravity backend. Config.Cmd is split on
 // spaces. It does not start agy.
-func NewBackend(_ context.Context, config Config) contracts.Backend {
+func NewBackend(_ context.Context, config Config) backend.Backend {
 	return &responder{
 		base:         child.SplitCommand(config.Cmd, defaultCmd),
 		model:        config.Model,
@@ -69,9 +70,9 @@ type responder struct {
 	exitGrace    time.Duration
 }
 
-var _ contracts.ResumeAware = (*responder)(nil)
+var _ backend.ResumeAware = (*responder)(nil)
 
-func (r *responder) Respond(ctx context.Context, message contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (r *responder) Respond(ctx context.Context, message contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	r.turns.Lock()
 	defer r.turns.Unlock()
 	input, err := turnInput(message)

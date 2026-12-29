@@ -2,7 +2,7 @@ package antigravity
 
 import (
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -13,21 +13,21 @@ const (
 	loginIssuer = "Google"
 )
 
-func backendDeclaration() *contracts.BackendDeclaration {
-	return &contracts.BackendDeclaration{
-		Login: contracts.LoginDeclaration{
+func backendDeclaration() *backend.Declaration {
+	return &backend.Declaration{
+		Login: backend.LoginDeclaration{
 			Command: []string{defaultCmd},
-			Form:    contracts.LoginBrowser,
+			Form:    backend.LoginBrowser,
 			Issuer:  loginIssuer,
 		},
-		Usage: contracts.UsageDeclaration{
+		Usage: backend.UsageDeclaration{
 			Name:  usageName,
 			Glyph: usageGlyph,
 			Tone:  usageTone,
 			Order: usageOrder,
 		},
 		Workspace: workspacePreparer{},
-		Owned: contracts.OwnedPaths{
+		Owned: backend.OwnedPaths{
 			Worktree:    []string{workspace.AgentsFile},
 			Overwritten: []string{workspace.AgentsFile},
 		},

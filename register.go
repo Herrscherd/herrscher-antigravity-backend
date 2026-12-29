@@ -6,10 +6,12 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/assets"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func init() {
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:        "antigravity",
 			DisplayName: "Antigravity",
@@ -37,7 +39,7 @@ func init() {
 		Discover:    discover,
 		Probe:       probe,
 		Limits:      limits,
-		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 			return NewBackend(ctx, Config{
 				Cmd:      cfg.Get("cmd"),
 				Model:    cfg.Get("model"),

@@ -10,12 +10,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func replay(t *testing.T, stream, resumed string) (turnResult, []contracts.BackendEvent, error) {
+func replay(t *testing.T, stream, resumed string) (turnResult, []backend.Event, error) {
 	t.Helper()
-	var events []contracts.BackendEvent
-	turn, err := readTurn(bufio.NewReader(strings.NewReader(stream)), resumed, func(event contracts.BackendEvent) {
+	var events []backend.Event
+	turn, err := readTurn(bufio.NewReader(strings.NewReader(stream)), resumed, func(event backend.Event) {
 		events = append(events, event)
 	})
 	return turn, events, err
@@ -30,8 +31,8 @@ func fixture(t *testing.T, name string) string {
 	return string(data)
 }
 
-func eventsOfKind(events []contracts.BackendEvent, kind string) []contracts.BackendEvent {
-	var kept []contracts.BackendEvent
+func eventsOfKind(events []backend.Event, kind string) []backend.Event {
+	var kept []backend.Event
 	for index := range events {
 		if events[index].Kind == kind {
 			kept = append(kept, events[index])
@@ -48,11 +49,11 @@ func TestRecordedToolTurnFollowsTheCallAndKeepsTheConversation(t *testing.T) {
 	if turn.Text != "hello\n" || turn.Conversation != "a9d56710-40b3-49cc-bdd2-07b9b47162ba" || turn.Failure != "" {
 		t.Fatalf("turn = %+v", turn)
 	}
-	tools := eventsOfKind(events, contracts.BackendKindTool)
+	tools := eventsOfKind(events, backend.KindTool)
 	if len(tools) != 1 || tools[0].Tool != "read_file" || tools[0].Detail != "/work/a.txt" || tools[0].ToolCall.State != contracts.ToolCallStarted {
 		t.Fatalf("tool starts = %+v", tools)
 	}
-	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	done := eventsOfKind(events, backend.KindToolDone)
 	if len(done) != 1 || done[0].ToolCall.ID != tools[0].ToolCall.ID || done[0].ToolCall.State != contracts.ToolCallSucceeded {
 		t.Fatalf("tool results = %+v", done)
 	}
@@ -86,7 +87,7 @@ func TestResumedTurnCountsOnlyItsOwnUsage(t *testing.T) {
 	if len(results) != 1 || results[0].OutTokens != 65 || results[0].InTokens != 2304 || results[0].CacheRead != 9295 {
 		t.Fatalf("result = %+v, want the usage of this turn, not the conversation total", results)
 	}
-	if notices := eventsOfKind(events, contracts.BackendKindNotice); len(notices) != 0 {
+	if notices := eventsOfKind(events, backend.KindNotice); len(notices) != 0 {
 		t.Fatalf("notices = %+v, want none for a conversation that was resumed", notices)
 	}
 }
@@ -96,7 +97,7 @@ func TestResumeThatOpensAnotherConversationIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	notices := eventsOfKind(events, contracts.BackendKindNotice)
+	notices := eventsOfKind(events, backend.KindNotice)
 	if len(notices) != 1 || notices[0].Notice.Code != contracts.CodeResumeLost {
 		t.Fatalf("notices = %+v, want one resume lost", notices)
 	}
@@ -110,7 +111,7 @@ func TestRecordedToolFailuresCarryTheirReason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	done := eventsOfKind(events, backend.KindToolDone)
 	if len(done) != 2 {
 		t.Fatalf("tool results = %+v", done)
 	}
@@ -154,8 +155,8 @@ func TestCommandWithNonZeroExitFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	starts := eventsOfKind(events, contracts.BackendKindTool)
-	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	starts := eventsOfKind(events, backend.KindTool)
+	done := eventsOfKind(events, backend.KindToolDone)
 	if len(starts) != 1 || starts[0].Detail != "false" {
 		t.Fatalf("starts = %+v, want the call opened from its only update", starts)
 	}
@@ -173,7 +174,7 @@ func TestShellStartCarriesItsWholeMultilineCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	starts := eventsOfKind(events, contracts.BackendKindTool)
+	starts := eventsOfKind(events, backend.KindTool)
 	if len(starts) != 1 || starts[0].ToolCall == nil {
 		t.Fatalf("starts = %+v, want one started call", starts)
 	}
@@ -190,7 +191,7 @@ func TestNonShellStartCarriesNoCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	starts := eventsOfKind(events, contracts.BackendKindTool)
+	starts := eventsOfKind(events, backend.KindTool)
 	if len(starts) != 1 || starts[0].ToolCall == nil {
 		t.Fatalf("starts = %+v, want one started call", starts)
 	}
@@ -207,7 +208,7 @@ func TestShellStartWithNonTextCommandKeepsTheCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	starts := eventsOfKind(events, contracts.BackendKindTool)
+	starts := eventsOfKind(events, backend.KindTool)
 	if len(starts) != 1 || starts[0].ToolCall == nil {
 		t.Fatalf("starts = %+v, want one started call", starts)
 	}
@@ -225,7 +226,7 @@ func TestShellFinishCarriesNoCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	done := eventsOfKind(events, contracts.BackendKindToolDone)
+	done := eventsOfKind(events, backend.KindToolDone)
 	if len(done) != 1 || done[0].ToolCall == nil {
 		t.Fatalf("finishes = %+v, want one finished call", done)
 	}
@@ -241,7 +242,7 @@ func TestRepeatedToolUpdateClosesTheCallOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if starts, done := eventsOfKind(events, contracts.BackendKindTool), eventsOfKind(events, contracts.BackendKindToolDone); len(starts) != 1 || len(done) != 1 {
+	if starts, done := eventsOfKind(events, backend.KindTool), eventsOfKind(events, backend.KindToolDone); len(starts) != 1 || len(done) != 1 {
 		t.Fatalf("starts = %d, results = %d, want one of each", len(starts), len(done))
 	}
 }

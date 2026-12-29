@@ -9,8 +9,8 @@ It is not an API client. It holds no key and reaches no Google endpoint itself.
 Authentication belongs to your `agy` install: run `agy` once in a terminal and
 sign in with your Google account.
 
-Category: backend, the model edge. Ports: `contracts.Backend` and
-`contracts.ResumeAware`. Status: live.
+Category: backend, the model edge. Ports: `backend.Backend` and
+`backend.ResumeAware`. Status: live.
 
 ## Install
 
@@ -63,7 +63,7 @@ block the turn until its context ends. The manifest says so with
 `Gate: GrainNone`. Run the backend in the isolated worktree of a session, never
 in a directory it must not change.
 
-The stream maps onto `contracts.BackendEvent` as follows:
+The stream maps onto `backend.Event` as follows:
 
 | `agy` event | Herrscher event |
 |---|---|
@@ -119,7 +119,7 @@ process started by a tool keeps running.
 ## Models and health
 
 `Plugin.Discover` runs `agy models` and reads its `id<TAB>label` lines. A
-signed out install answers `contracts.ErrSignedOut`. An account that is signed in
+signed out install answers `plugin.ErrSignedOut`. An account that is signed in
 but that Google refuses (`Eligibility check failed`) is an ordinary error with
 the text of `agy`: signing in again would not list its models. No model is
 written in this module.

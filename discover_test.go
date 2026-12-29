@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const recordedModels = "Fetching available models...\n" +
@@ -27,8 +28,8 @@ func envWith(cmd string) func(string) string {
 	}
 }
 
-func nativeAccess(cmd string) contracts.DiscoveryAccess {
-	return contracts.DiscoveryAccess{Getenv: envWith(cmd), Policy: contracts.PolicyAll}
+func nativeAccess(cmd string) plugin.DiscoveryAccess {
+	return plugin.DiscoveryAccess{Getenv: envWith(cmd), Policy: contracts.PolicyAll}
 }
 
 func TestRecordedModelListingIsParsed(t *testing.T) {
@@ -60,7 +61,7 @@ func TestDuplicateModelIsListedOnce(t *testing.T) {
 }
 
 func TestDiscoverGatewayOnlyNeverRunsTheCLI(t *testing.T) {
-	access := contracts.DiscoveryAccess{Getenv: envWith(filepath.Join(t.TempDir(), "absent")), Policy: contracts.PolicyGatewayOnly}
+	access := plugin.DiscoveryAccess{Getenv: envWith(filepath.Join(t.TempDir(), "absent")), Policy: contracts.PolicyGatewayOnly}
 	specs, err := discover(t.Context(), access)
 	if err != nil || specs != nil {
 		t.Fatalf("specs = %+v, err = %v", specs, err)

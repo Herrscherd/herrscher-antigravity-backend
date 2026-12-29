@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -37,13 +38,13 @@ type reportedError string
 
 func (e reportedError) Error() string { return string(e) }
 
-func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+func discover(ctx context.Context, access plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return nil, nil
 	}
 	output, runErr := listModels(ctx, child.SplitCommand(access.Getenv(envCmd), defaultCmd))
 	if runErr != nil && isSignedOut(output) {
-		return nil, contracts.ErrSignedOut
+		return nil, plugin.ErrSignedOut
 	}
 	if runErr != nil {
 		return nil, fmt.Errorf("agy models: %w", errors.Join(errorLine(output), runErr, ctx.Err()))
