@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -114,10 +115,10 @@ type turnState struct {
 }
 
 type eventEmitter struct {
-	onEvent func(contracts.BackendEvent)
+	onEvent func(backend.Event)
 }
 
-func (e eventEmitter) emit(event contracts.BackendEvent) {
+func (e eventEmitter) emit(event backend.Event) {
 	if e.onEvent != nil {
 		e.onEvent(event)
 	}
@@ -135,7 +136,7 @@ func (u *turnUsage) add(usage wireUsage) {
 	u.cacheRead += max(usage.CacheReadTokens, 0)
 }
 
-func readTurn(reader *bufio.Reader, resumed string, onEvent func(contracts.BackendEvent)) (turnResult, error) {
+func readTurn(reader *bufio.Reader, resumed string, onEvent func(backend.Event)) (turnResult, error) {
 	state := turnState{resumed: resumed, emitter: eventEmitter{onEvent: onEvent}}
 	var skipped int
 	for {
@@ -178,7 +179,7 @@ func (s *turnState) start(conversation string) {
 		return
 	}
 	if s.resumed != "" && conversation != s.resumed && s.conversation == "" {
-		s.emitter.emit(contracts.BackendEvent{Kind: contracts.BackendKindNotice, Notice: &contracts.Notice{Code: contracts.CodeResumeLost}})
+		s.emitter.emit(backend.Event{Kind: backend.KindNotice, Notice: &contracts.Notice{Code: contracts.CodeResumeLost}})
 	}
 	s.conversation = conversation
 }
@@ -206,7 +207,7 @@ func (s *turnState) response(step wireStep, phase stepState) {
 	s.emitText(s.text.flush())
 	if step.Usage != nil {
 		s.usage.add(*step.Usage)
-		s.emitter.emit(contracts.BackendEvent{Kind: "usage", InTokens: step.Usage.InputTokens, OutTokens: step.Usage.OutputTokens, CacheRead: step.Usage.CacheReadTokens})
+		s.emitter.emit(backend.Event{Kind: "usage", InTokens: step.Usage.InputTokens, OutTokens: step.Usage.OutputTokens, CacheRead: step.Usage.CacheReadTokens})
 	}
 }
 
@@ -214,7 +215,7 @@ func (s *turnState) emitText(block string) {
 	if strings.TrimSpace(block) == "" {
 		return
 	}
-	s.emitter.emit(contracts.BackendEvent{Kind: "text", Detail: s.text.detail(block)})
+	s.emitter.emit(backend.Event{Kind: "text", Detail: s.text.detail(block)})
 }
 
 func (s *turnState) tool(step wireStep, phase stepState) {
@@ -231,12 +232,12 @@ func (s *turnState) tool(step wireStep, phase stepState) {
 		return
 	}
 	outcome := toolOutcome(phase, step.ToolInfo)
-	s.emitter.emit(contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: &contracts.ToolCall{ID: callID, Tool: tool, State: outcome.state, Error: outcome.reason}})
+	s.emitter.emit(backend.Event{Kind: backend.KindToolDone, ToolCall: &contracts.ToolCall{ID: callID, Tool: tool, State: outcome.state, Error: outcome.reason}})
 }
 
 func (s *turnState) startTool(callID, name string, info *wireTool) {
 	detail := toolSummary(info)
-	started := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: name, Detail: detail}
+	started := backend.Event{Kind: backend.KindTool, Tool: name, Detail: detail}
 	if s.tools.Begin(callID, name) {
 		started.ToolCall = &contracts.ToolCall{ID: callID, Tool: name, Detail: detail, Command: shellCommand(name, info), State: contracts.ToolCallStarted}
 	}
@@ -253,7 +254,7 @@ func (s *turnState) finish(result wireResult) turnResult {
 	if failed {
 		turn.Failure = failureMessage(result)
 	}
-	s.emitter.emit(contracts.BackendEvent{
+	s.emitter.emit(backend.Event{
 		Kind:      "result",
 		IsError:   failed,
 		OutTokens: s.usage.output,

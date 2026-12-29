@@ -7,7 +7,7 @@ import (
 	"os"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 // ErrUnsupportedHook reports a hook that antigravity has no hook file for, which is refused rather than dropped.
@@ -15,7 +15,7 @@ var ErrUnsupportedHook = errors.New("antigravity has no hook file for this hook"
 
 type workspacePreparer struct{}
 
-func (workspacePreparer) PrepareWorkspace(_ context.Context, session contracts.Workspace) error {
+func (workspacePreparer) PrepareWorkspace(_ context.Context, session backend.Workspace) error {
 	if len(session.Hooks) > 0 {
 		return fmt.Errorf("%w: %s", ErrUnsupportedHook, session.Hooks[0].Event)
 	}

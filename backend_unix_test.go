@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const stubScript = `#!/bin/sh
@@ -72,11 +73,11 @@ func flagValue(argv []string, name string) (string, bool) {
 }
 
 func TestPromptTravelsOnStdinAsOneInputMessage(t *testing.T) {
-	backend := NewBackend(t.Context(), Config{Cmd: agyStub(t), Model: "gemini-3.8-flash-low"})
+	engine := NewBackend(t.Context(), Config{Cmd: agyStub(t), Model: "gemini-3.8-flash-low"})
 	t.Setenv("AGY_STUB_TURN", "1")
 	prompt := contracts.Prompt{Content: "distinctive prompt", Context: "recalled marker", Attachments: []string{"/tmp/shot.png"}}
 
-	text, err := backend.Respond(t.Context(), prompt, nil)
+	text, err := engine.Respond(t.Context(), prompt, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,31 +109,31 @@ func TestPromptTravelsOnStdinAsOneInputMessage(t *testing.T) {
 }
 
 func TestSecondTurnContinuesTheConversationOfTheFirst(t *testing.T) {
-	backend := NewBackend(t.Context(), Config{Cmd: agyStub(t)})
+	engine := NewBackend(t.Context(), Config{Cmd: agyStub(t)})
 	t.Setenv("AGY_STUB_TURN", "1")
-	if _, err := backend.Respond(t.Context(), contracts.Prompt{Content: "one"}, nil); err != nil {
+	if _, err := engine.Respond(t.Context(), contracts.Prompt{Content: "one"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, resumed := flagValue(lastRun(t).argv, "--conversation"); resumed {
 		t.Fatal("first turn of a new session passed --conversation")
 	}
 	t.Setenv("AGY_STUB_TURN", "2")
-	if _, err := backend.Respond(t.Context(), contracts.Prompt{Content: "two"}, nil); err != nil {
+	if _, err := engine.Respond(t.Context(), contracts.Prompt{Content: "two"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if conversation, _ := flagValue(lastRun(t).argv, "--conversation"); conversation != "conv-1" {
 		t.Fatalf("second turn resumed %q, want conv-1", conversation)
 	}
-	aware, ok := backend.(contracts.ResumeAware)
+	aware, ok := engine.(backend.ResumeAware)
 	if !ok || aware.ResumeToken() != "conv-2" {
 		t.Fatal("resume token does not follow the last conversation agy reported")
 	}
 }
 
 func TestPersistedResumeIsPassedOnTheFirstTurn(t *testing.T) {
-	backend := NewBackend(t.Context(), Config{Cmd: agyStub(t), ResumeID: "conv-9", Effort: "high"})
+	engine := NewBackend(t.Context(), Config{Cmd: agyStub(t), ResumeID: "conv-9", Effort: "high"})
 	t.Setenv("AGY_STUB_TURN", "9")
-	if _, err := backend.Respond(t.Context(), contracts.Prompt{Content: "again"}, nil); err != nil {
+	if _, err := engine.Respond(t.Context(), contracts.Prompt{Content: "again"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	argv := lastRun(t).argv
@@ -145,12 +146,12 @@ func TestPersistedResumeIsPassedOnTheFirstTurn(t *testing.T) {
 }
 
 func TestErrorResultIsATurnFailure(t *testing.T) {
-	backend := NewBackend(t.Context(), Config{Cmd: agyStub(t)})
+	engine := NewBackend(t.Context(), Config{Cmd: agyStub(t)})
 	t.Setenv("AGY_STUB_TURN", "1")
 	t.Setenv("AGY_STUB_STATUS", "ERROR")
 	t.Setenv("AGY_STUB_ERROR", "quota exhausted")
 
-	_, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	_, err := engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 	failed, isFailed := errors.AsType[*TurnFailedError](err)
 	if !isFailed || failed.Message != "quota exhausted" {
 		t.Fatalf("err = %v, want the error of the result", err)
@@ -162,9 +163,9 @@ func TestTurnReturnsSoonAfterTheResultWhenAgyLingers(t *testing.T) {
 	stub := writeStubScript(t, `cat > /dev/null
 printf '{"event":"result","result":{"conversation_id":"conv-1","status":"ERROR","error":"503 no capacity"}}\n'
 exec sleep 600`)
-	backend := withShortExitGrace(t, NewBackend(t.Context(), Config{Cmd: stub}))
+	engine := withShortExitGrace(t, NewBackend(t.Context(), Config{Cmd: stub}))
 	started := time.Now()
-	_, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	_, err := engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 	if elapsed := time.Since(started); elapsed > shortExitGrace+5*time.Second {
 		t.Fatalf("Respond took %v, want it bounded by the exit grace after the result", elapsed)
 	}
@@ -179,8 +180,8 @@ func TestLingeringSuccessfulTurnIsNotAFailure(t *testing.T) {
 	stub := writeStubScript(t, `cat > /dev/null
 printf '{"event":"result","result":{"conversation_id":"conv-1","status":"SUCCESS","response":"ok"}}\n'
 exec sleep 600`)
-	backend := withShortExitGrace(t, NewBackend(t.Context(), Config{Cmd: stub}))
-	text, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	engine := withShortExitGrace(t, NewBackend(t.Context(), Config{Cmd: stub}))
+	text, err := engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 	if err != nil || text != "ok" {
 		t.Fatalf("text = %q, err = %v, want the answer and no error", text, err)
 	}
@@ -188,11 +189,11 @@ exec sleep 600`)
 
 const shortExitGrace = 300 * time.Millisecond
 
-func withShortExitGrace(t *testing.T, backend contracts.Backend) contracts.Backend {
+func withShortExitGrace(t *testing.T, engine backend.Backend) backend.Backend {
 	t.Helper()
-	agy, ok := backend.(*responder)
+	agy, ok := engine.(*responder)
 	if !ok {
-		t.Fatalf("backend is %T, want *responder", backend)
+		t.Fatalf("backend is %T, want *responder", engine)
 	}
 	agy.exitGrace = shortExitGrace
 	return agy
@@ -210,8 +211,8 @@ func assertRanIn(t *testing.T, dir string) {
 func TestTurnRunsInTheConfiguredDirectory(t *testing.T) {
 	dir := t.TempDir()
 	stub := writeStubScript(t, "cat > /dev/null\n"+leaveMarkInDirectory+"\n"+turnResultLine)
-	backend := NewBackend(t.Context(), Config{Cmd: stub, Dir: dir})
-	if _, err := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil); err != nil {
+	engine := NewBackend(t.Context(), Config{Cmd: stub, Dir: dir})
+	if _, err := engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	assertRanIn(t, dir)
@@ -244,9 +245,9 @@ func hostErrorsOf(t *testing.T, config Config) string {
 	}
 	hostStderr := os.Stderr
 	os.Stderr = shown
-	backend := NewBackend(t.Context(), config)
+	engine := NewBackend(t.Context(), config)
 	os.Stderr = hostStderr
-	_, turnErr := backend.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
+	_, turnErr := engine.Respond(t.Context(), contracts.Prompt{Content: "hi"}, nil)
 	text, readErr := os.ReadFile(shown.Name())
 	if failure := errors.Join(turnErr, shown.Close(), readErr); failure != nil {
 		t.Fatal(failure)

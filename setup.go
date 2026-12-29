@@ -6,7 +6,8 @@ import (
 	"errors"
 	"os/exec"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -17,32 +18,32 @@ const (
 //go:embed setup
 var setupFiles embed.FS
 
-func setupDeclaration() *contracts.SetupDeclaration {
-	return &contracts.SetupDeclaration{
+func setupDeclaration() *plugin.SetupDeclaration {
+	return &plugin.SetupDeclaration{
 		Module: "github.com/Herrscherd/herrscher-antigravity-backend",
 		About:  setupKeyPrefix + "about",
 		Order:  setupOrder,
 		Trial:  func(prompt string) []string { return []string{defaultCmd, "--print=" + prompt, "--mode", "plan"} },
-		Screen: &contracts.SetupScreen{
+		Screen: &plugin.SetupScreen{
 			Title: setupKeyPrefix + "intro",
 			Intro: setupKeyPrefix + "hint",
-			Modes: []contracts.SetupMode{{
-				Form:   contracts.LoginBrowser,
+			Modes: []plugin.SetupMode{{
+				Form:   backend.LoginBrowser,
 				Action: setupKeyPrefix + "login",
-				Check:  contracts.SetupCheck{Run: checkSetup},
+				Check:  plugin.SetupCheck{Run: checkSetup},
 			}},
 		},
 	}
 }
 
-func checkSetup(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func checkSetup(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	out, err := probe.Command(ctx, "", defaultCmd, "models")
 	if errors.Is(err, exec.ErrNotFound) {
-		return contracts.SetupResult{State: contracts.SetupCommandMissing, Name: defaultCmd}
+		return plugin.SetupResult{State: plugin.SetupCommandMissing, Name: defaultCmd}
 	}
 	listed := len(parseModelsOutput(string(out)))
 	if err != nil || listed == 0 {
-		return contracts.SetupResult{State: contracts.SetupSignedOut}
+		return plugin.SetupResult{State: plugin.SetupSignedOut}
 	}
-	return contracts.SetupResult{State: contracts.SetupPassed, Message: contracts.SetupMessage{Key: setupKeyPrefix + "ok", Params: map[string]any{"Count": listed}}}
+	return plugin.SetupResult{State: plugin.SetupPassed, Message: plugin.SetupMessage{Key: setupKeyPrefix + "ok", Params: map[string]any{"Count": listed}}}
 }

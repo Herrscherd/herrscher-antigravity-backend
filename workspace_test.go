@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func prepareInto(t *testing.T, dir string, session contracts.Workspace) error {
+func prepareInto(t *testing.T, dir string, session backend.Workspace) error {
 	t.Helper()
 	session.Dir = dir
 	return workspacePreparer{}.PrepareWorkspace(context.Background(), session)
@@ -39,7 +39,7 @@ func mustWrite(t *testing.T, path, content string) {
 
 func TestAgentsFileCarriesThePersonaAlone(t *testing.T) {
 	dir := t.TempDir()
-	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho."}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	if got := mustRead(t, filepath.Join(dir, workspace.AgentsFile)); got != "Tu es Rho." {
@@ -50,7 +50,7 @@ func TestAgentsFileCarriesThePersonaAlone(t *testing.T) {
 func TestAgentsFileAppendsTheUserNotes(t *testing.T) {
 	dir := t.TempDir()
 	notes := "Préfère le tutoiement."
-	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: &notes}}); err != nil {
+	if err := prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho.", User: &notes}}); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 	if got, want := mustRead(t, filepath.Join(dir, workspace.AgentsFile)), "Tu es Rho.\n\n# User\n\n"+notes; got != want {
@@ -60,7 +60,7 @@ func TestAgentsFileAppendsTheUserNotes(t *testing.T) {
 
 func TestHookIsRefusedBecauseAntigravityHasNoHookFile(t *testing.T) {
 	dir := t.TempDir()
-	err := prepareInto(t, dir, contracts.Workspace{Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"guard"}, FailClosed: true}}})
+	err := prepareInto(t, dir, backend.Workspace{Hooks: []backend.Hook{{Event: "PreToolUse", Command: []string{"guard"}, FailClosed: true}}})
 	if !errors.Is(err, ErrUnsupportedHook) {
 		t.Fatalf("err = %v, want ErrUnsupportedHook", err)
 	}
@@ -76,7 +76,7 @@ func TestAgentsFileLinkedOutOfTheWorkspaceIsRefused(t *testing.T) {
 	if err := os.Symlink(victim, filepath.Join(dir, workspace.AgentsFile)); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); err == nil {
+	if err := prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho."}}); err == nil {
 		t.Fatal("AGENTS.md was written through a link out of the workspace")
 	}
 	if got := mustRead(t, victim); got != "original" {
@@ -90,7 +90,7 @@ func TestAgentsFileLinkedInsideTheWorkspaceIsRefused(t *testing.T) {
 	if err := os.Symlink("elsewhere.md", filepath.Join(dir, workspace.AgentsFile)); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}}); !errors.Is(err, workspace.ErrNotRegular) {
+	if err := prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho."}}); !errors.Is(err, workspace.ErrNotRegular) {
 		t.Fatalf("err = %v, want ErrNotRegular", err)
 	}
 	if got := mustRead(t, filepath.Join(dir, "elsewhere.md")); got != "original" {
@@ -99,7 +99,7 @@ func TestAgentsFileLinkedInsideTheWorkspaceIsRefused(t *testing.T) {
 }
 
 func TestEmptyWorkspaceDirectoryIsRefused(t *testing.T) {
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{})
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{})
 	if !errors.Is(err, workspace.ErrNoDirectory) {
 		t.Fatalf("err = %v, want ErrNoDirectory", err)
 	}
